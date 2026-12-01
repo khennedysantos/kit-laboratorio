@@ -113,16 +113,54 @@ function Rodar($arquivo, $argumentos, $minutos = 30, $saida = $null) {
     return $r.ExitCode
 }
 
+function Achar-Winget {
+    # O winget fica em %LOCALAPPDATA%\Microsoft\WindowsApps; garante que essa pasta está no PATH
+    $alias = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps'
+    if ($env:Path -notlike "*$alias*") { $env:Path += ";$alias" }
+    for ($i = 0; $i -lt 10; $i++) {
+        if (Get-Command winget -ErrorAction SilentlyContinue) { return $true }
+        Start-Sleep -Seconds 3
+    }
+    return $false
+}
+
 function Garantir-Winget {
     if (Get-Command winget -ErrorAction SilentlyContinue) { return $true }
-    Log 'winget não encontrado. Tentando instalar o App Installer...' Yellow
+
+    $build = [Environment]::OSVersion.Version.Build
+    if ($build -lt 17763) {
+        Log "Este Windows é antigo demais para o winget (build $build; o mínimo é Windows 10 versão 1809)." Red
+        Log 'Rode o Windows Update até o fim, reinicie e rode o kit de novo.' Red
+        return $false
+    }
+
+    # 1) O App Installer pode já existir no Windows, só não ativado para este usuário
+    Log 'winget não encontrado. Tentando ativar o App Installer do Windows...' Yellow
+    try { Add-AppxPackage -RegisterByFamilyName -MainPackage Microsoft.DesktopAppInstaller_8wekyb3d8bbwe -ErrorAction Stop } catch {}
+    if (Achar-Winget) { Log 'winget ativado.' Green; return $true }
+
+    # 2) Instala a partir do site oficial da Microsoft (GitHub), junto com as dependências
+    Log 'Baixando o winget do site oficial da Microsoft (~300 MB, alguns minutos)...' Yellow
+    $base    = 'https://github.com/microsoft/winget-cli/releases/latest/download'
+    $bundle  = Join-Path $Tmp 'AppInstaller.msixbundle'
+    $depsZip = Join-Path $Tmp 'winget_deps.zip'
+    $depsDir = Join-Path $Tmp 'winget_deps'
     try {
-        $f = Join-Path $Tmp 'AppInstaller.msixbundle'
-        Invoke-WebRequest 'https://aka.ms/getwinget' -OutFile $f -UseBasicParsing
-        Add-AppxPackage -Path $f
-    } catch { Log "Falha: $_" Red }
-    if (Get-Command winget -ErrorAction SilentlyContinue) { return $true }
-    Log 'Instale o "Instalador de Aplicativo" pela Microsoft Store e rode de novo.' Red
+        Invoke-WebRequest "$base/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle" -OutFile $bundle -UseBasicParsing
+        Invoke-WebRequest "$base/DesktopAppInstaller_Dependencies.zip" -OutFile $depsZip -UseBasicParsing
+        Expand-Archive -Path $depsZip -DestinationPath $depsDir -Force
+        $arch = if ([Environment]::Is64BitOperatingSystem) { 'x64' } else { 'x86' }
+        foreach ($d in (Get-ChildItem (Join-Path $depsDir $arch) -Filter *.appx | Sort-Object Name)) {
+            # Erro aqui costuma ser "já existe versão mais nova", o que não é problema
+            try   { Add-AppxPackage -Path $d.FullName -ErrorAction Stop; Log "   dependência instalada: $($d.Name)" DarkGray }
+            catch { Log "   dependência $($d.Name): $($_.Exception.Message)" DarkGray }
+        }
+        Add-AppxPackage -Path $bundle -ErrorAction Stop
+    } catch { Log "Falha ao instalar o winget: $($_.Exception.Message)" Red }
+    if (Achar-Winget) { Log 'winget instalado.' Green; return $true }
+
+    Log 'Não foi possível instalar o winget neste computador.' Red
+    Log 'Rode o Windows Update até o fim, reinicie e rode o kit de novo.' Red
     return $false
 }
 
