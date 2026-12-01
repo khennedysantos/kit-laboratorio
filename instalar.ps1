@@ -151,6 +151,30 @@ function Winget-Install($id, $override, $minutos = 30) {
     return $code
 }
 
+# ------------------------------------------------------------------
+#  Verifica se um programa já está instalado (para não reinstalar)
+# ------------------------------------------------------------------
+function Ja-Instalado($id) {
+    $out  = Join-Path $Tmp 'winget_list.txt'
+    $code = Rodar (Get-Command winget).Source "list --id $id -e --accept-source-agreements --disable-interactivity" 3 $out
+    return ("$code" -eq '0')
+}
+
+function Office-Instalado {
+    # Só considera o Microsoft 365 Apps institucional. Um Office de
+    # fábrica/teste (Home, Personal...) não conta: o kit instala por cima.
+    $c = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Office\ClickToRun\Configuration' -ErrorAction SilentlyContinue
+    return [bool]($c -and $c.ProductReleaseIds -match 'O365ProPlusRetail')
+}
+
+function Programa-Instalado($nome) {
+    # Procura pelo nome na lista "Aplicativos instalados" do Windows
+    $chaves = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+              'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+    return [bool](Get-ItemProperty $chaves -ErrorAction SilentlyContinue |
+                  Where-Object { $_.DisplayName -like "*$nome*" })
+}
+
 function Instalar-Office {
     $code = Winget-Install 'Microsoft.OfficeDeploymentTool' $null
     $setup = Join-Path $env:ProgramW6432 'OfficeDeploymentTool\setup.exe'
@@ -266,6 +290,7 @@ Write-Host ''
 Write-Host ' Dá para combinar: ex. 1,2,3' -ForegroundColor DarkGray
 $escolha = Read-Host ' Escolha'
 $travar  = (Read-Host ' Travar o wallpaper para todos os usuários? (S/N)') -match '^[sS]'
+$reinstalar = (Read-Host ' Reinstalar também o que JÁ estiver instalado? (S/N - normalmente N)') -match '^[sS]'
 
 $grupos = @()
 foreach ($e in ($escolha -split '[,; ]+' | Where-Object { $_ })) {
@@ -292,7 +317,9 @@ if ($grupos.Count -gt 0) {
         Log "===== $g =====" Yellow
         foreach ($p in $Pacotes[$g]) {
             Log ">> $($p.Nome)" Cyan
-            if ($p.Esp -eq 'office') { $st = Instalar-Office }
+            $jaTem = if ($p.Esp -eq 'office') { Office-Instalado } else { Ja-Instalado $p.Id }
+            if ($jaTem -and -not $reinstalar) { $st = 'JA' ; Log '   Já instalado, pulando.' DarkGreen }
+            elseif ($p.Esp -eq 'office') { $st = Instalar-Office }
             else {
                 $min = if ($p.Minutos) { $p.Minutos } else { 30 }
                 $st  = Status-DoCodigo (Winget-Install $p.Id $p.Override $min)
@@ -318,6 +345,12 @@ if ($grupos.Count -gt 0) {
         if ($lista) { Log '===== EXTRAS =====' Yellow }
         foreach ($nome in $lista) {
             Log ">> $nome" Cyan
+            $base = [IO.Path]::GetFileNameWithoutExtension($nome)
+            if ((Programa-Instalado $base) -and -not $reinstalar) {
+                Log '   Já instalado, pulando.' DarkGreen
+                $resumo += [pscustomobject]@{ Grupo = 'EXTRAS'; Programa = $nome; Status = 'JA' }
+                continue
+            }
             $f = Join-Path $Tmp $nome
             try {
                 Invoke-WebRequest "$Releases/$nome" -OutFile $f -UseBasicParsing
