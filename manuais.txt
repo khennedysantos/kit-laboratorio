@@ -1,5 +1,4 @@
 # Programas extras instalados no grupo ACESSIBILIDADE.
 # Cada linha = nome EXATO do arquivo anexado no "Release" do repositório.
 # Linhas que começam com # são ignoradas.
-VLibras.exe
 MecDaisy.exe

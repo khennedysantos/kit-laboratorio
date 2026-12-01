@@ -19,14 +19,14 @@ KIT LABORATÓRIO ONLINE - COMO PUBLICAR (faz uma vez só, no seu computador)
    - Clique em "Commit changes".
 
 4) VLIBRAS E MECDAISY (opcional)
-   - Renomeie os instaladores para VLibras.exe e MecDaisy.exe
-     (se algum for .msi, troque também no manuais.txt).
+   - Renomeie o instalador do MecDaisy para MecDaisy.exe
+     (se for .msi, troque também no manuais.txt).
    - No repositório: "Releases" (coluna da direita) > "Create a new release".
    - Tag: v1 | Título: Instaladores
    - Arraste os dois arquivos na área "Attach binaries" > "Publish release".
    - Para atualizar no futuro: crie um release novo (v2, v3...).
    ATENÇÃO: o repositório é público. Só coloque programas gratuitos
-   (VLibras e MecDaisy são). Nunca coloque instaladores pagos ou que
+   (o MecDaisy é). Nunca coloque instaladores pagos ou que
    exigem login (JAWS licenciado, Packet Tracer, Office etc.).
 
 5) USAR EM CADA COMPUTADOR DO LABORATÓRIO

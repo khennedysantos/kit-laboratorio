@@ -221,7 +221,7 @@ Write-Host '==============================================' -ForegroundColor Dar
 Write-Host '    KIT LABORATÓRIO - INSTALAÇÃO ONLINE       ' -ForegroundColor White
 Write-Host '==============================================' -ForegroundColor DarkYellow
 Write-Host ' 1 - Base e Provas (Office, Acrobat, 7-Zip)'
-Write-Host ' 2 - Acessibilidade (NVDA, Dosvox, JAWS + VLibras/MecDaisy)'
+Write-Host ' 2 - Acessibilidade (NVDA, Dosvox, JAWS + MecDaisy)'
 Write-Host ' 3 - Cursos de TI'
 Write-Host ' 4 - Engenharia, Arquitetura e Design'
 Write-Host ' 5 - TUDO'
@@ -265,7 +265,7 @@ if ($grupos.Count -gt 0) {
     }
 
     # --------------------------------------------------------------
-    #  EXTRAS (VLibras, MecDaisy...): arquivos publicados no Release
+    #  EXTRAS (MecDaisy...): arquivos publicados no Release
     #  do repositório e listados no manuais.txt
     # --------------------------------------------------------------
     if ($grupos -contains 'ACESSIBILIDADE') {
