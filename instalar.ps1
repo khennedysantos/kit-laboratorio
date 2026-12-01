@@ -72,7 +72,7 @@ $Pacotes = [ordered]@{
     'TI' = @(
         @{ Nome='Java JDK 21 (Temurin)';                   Id='EclipseAdoptium.Temurin.21.JDK' }
         @{ Nome='Visual Studio Code';                      Id='Microsoft.VisualStudioCode' }
-        @{ Nome='Apache NetBeans';                         Id='Apache.NetBeans' }
+        @{ Nome='Apache NetBeans';                         Id='Apache.NetBeans'; Minutos=15 }
         @{ Nome='Eclipse IDE for Java';                    Id='EclipseFoundation.Eclipse.Java' }
         @{ Nome='IntelliJ IDEA';                           Id='JetBrains.IntelliJIDEA' }
         @{ Nome='MySQL Workbench';                         Id='Oracle.MySQLWorkbench' }
@@ -106,10 +106,19 @@ function Rodar($arquivo, $argumentos, $minutos = 30, $saida = $null) {
     if ($saida)      { $sp.RedirectStandardOutput = $saida; $sp.NoNewWindow = $true }
     $r = Start-Process @sp
     $null = $r.Handle                       # garante que o código de saída fique disponível
-    if (-not $r.WaitForExit($minutos * 60 * 1000)) {
-        taskkill /T /F /PID $r.Id 2>&1 | Out-Null
-        return 'TIMEOUT'
+    $inicio = Get-Date
+    $mostrou = $false
+    while (-not $r.WaitForExit(60 * 1000)) {   # confere a cada 1 minuto
+        $passou = [int]((Get-Date) - $inicio).TotalMinutes
+        Write-Host ("`r   ... ainda instalando: {0} min (limite {1} min)   " -f $passou, $minutos) -NoNewline -ForegroundColor DarkGray
+        $mostrou = $true
+        if ($passou -ge $minutos) {
+            Write-Host ''
+            taskkill /T /F /PID $r.Id 2>&1 | Out-Null
+            return 'TIMEOUT'
+        }
     }
+    if ($mostrou) { Write-Host '' }
     return $r.ExitCode
 }
 
