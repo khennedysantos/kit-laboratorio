@@ -1,18 +1,20 @@
-# ==================================================================
+﻿# ==================================================================
 #  KIT LABORATÓRIO - INSTALAÇÃO ONLINE (sem pendrive, sem login)
 #
-#  Em cada computador: Win+R, cole a linha abaixo e dê Enter:
-#    powershell -ep bypass -c "irm https://raw.githubusercontent.com/khennedysantos/kit-laboratorio/main/instalar.ps1|iex"
-#
-#  >>> ÚNICA COISA PARA EDITAR: o seu usuário do GitHub na linha abaixo <<<
+#  Em cada computador:
+#    1. No navegador, abra o link do kit (baixa um ZIP).
+#    2. Botão direito no ZIP > "Extrair tudo".
+#    3. Dois cliques em INSTALAR.bat.
+#  Os programas são baixados da internet na hora (winget).
 # ==================================================================
+$KitScript = $PSCommandPath   # caminho deste arquivo no disco
 & {
 $Usuario = 'khennedysantos'
 $Repo    = 'kit-laboratorio'
 
 $Raw       = "https://raw.githubusercontent.com/$Usuario/$Repo/main"
 $Releases  = "https://github.com/$Usuario/$Repo/releases/latest/download"
-$ScriptUrl = "$Raw/instalar.ps1"
+$KitDir    = if ($KitScript) { Split-Path -Parent $KitScript } else { $null }
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 $ProgressPreference    = 'SilentlyContinue'   # deixa o download do PowerShell bem mais rápido
@@ -20,12 +22,20 @@ $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 # ------------------------------------------------------------------
-#  Se não estiver como administrador, reabre pedindo permissão (UAC)
+#  Precisa rodar a partir do arquivo extraído (INSTALAR.bat).
+#  O jeito antigo (Win+R com "irm ... | iex") é bloqueado pelo
+#  Microsoft Defender, porque é o mesmo formato usado por vírus.
 # ------------------------------------------------------------------
+if (-not $KitScript) {
+    Write-Host 'Este jeito de rodar o kit foi desativado.' -ForegroundColor Yellow
+    Write-Host 'Baixe o ZIP do kit, extraia e dê dois cliques em INSTALAR.bat.' -ForegroundColor Yellow
+    return
+}
+
+# Se não estiver como administrador, reabre pedindo permissão (UAC)
 $id = [Security.Principal.WindowsIdentity]::GetCurrent()
 if (-not ([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    $cmd = "[Net.ServicePointManager]::SecurityProtocol='Tls12'; irm '$ScriptUrl' | iex"
-    Start-Process powershell -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -Command `"$cmd`""
+    Start-Process powershell -Verb RunAs -ArgumentList "-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$KitScript`""
     return
 }
 
@@ -181,8 +191,12 @@ function Aplicar-Wallpaper([bool]$Travar) {
     $destDir = 'C:\Windows\Web\Wallpaper\Anhanguera'
     $destino = Join-Path $destDir 'anhanguera.jpg'
     New-Item -ItemType Directory -Force -Path $destDir | Out-Null
-    try { Invoke-WebRequest "$Raw/wallpaper/anhanguera.jpg" -OutFile $destino -UseBasicParsing }
-    catch { Log "Não consegui baixar o wallpaper: $_" Red; return }
+    $local = Join-Path $KitDir 'wallpaper\anhanguera.jpg'
+    if (Test-Path $local) { Copy-Item $local $destino -Force }
+    else {
+        try { Invoke-WebRequest "$Raw/wallpaper/anhanguera.jpg" -OutFile $destino -UseBasicParsing }
+        catch { Log "Não consegui baixar o wallpaper: $_" Red; return }
+    }
 
     Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name Wallpaper      -Value $destino
     Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name WallpaperStyle -Value '10'
@@ -269,8 +283,12 @@ if ($grupos.Count -gt 0) {
     #  do repositório e listados no manuais.txt
     # --------------------------------------------------------------
     if ($grupos -contains 'ACESSIBILIDADE') {
-        try   { $lista = (Invoke-WebRequest "$Raw/manuais.txt" -UseBasicParsing).Content -split "`r?`n" }
-        catch { $lista = @() }
+        $manLocal = Join-Path $KitDir 'manuais.txt'
+        if (Test-Path $manLocal) { $lista = Get-Content $manLocal -Encoding UTF8 }
+        else {
+            try   { $lista = (Invoke-WebRequest "$Raw/manuais.txt" -UseBasicParsing).Content -split "`r?`n" }
+            catch { $lista = @() }
+        }
         $lista = $lista | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') }
         if ($lista) { Log '===== EXTRAS =====' Yellow }
         foreach ($nome in $lista) {

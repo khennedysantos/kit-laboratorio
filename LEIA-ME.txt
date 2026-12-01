@@ -1,0 +1,30 @@
+﻿KIT LABORATÓRIO - INSTALAÇÃO ONLINE
+===================================
+
+EM CADA COMPUTADOR
+  1. No navegador, abra o link do kit:
+       https://github.com/khennedysantos/kit-laboratorio/archive/refs/heads/main.zip
+     (ou o link curto do TinyURL, se você criou um)
+  2. Abra a pasta Downloads, clique com o botão direito no ZIP
+     e escolha "Extrair tudo".
+  3. Na pasta extraída, dê dois cliques em INSTALAR.bat.
+     Se aparecer "O Windows protegeu o computador", clique em
+     "Mais informações" e depois em "Executar assim mesmo".
+  4. Clique em "Sim" no pedido de administrador e escolha os grupos.
+  O log fica em C:\KIT_LOGS.
+
+POR QUE NÃO É MAIS PELO Win+R
+  O comando "powershell irm ... | iex" baixa e roda código direto da
+  internet, o mesmo formato usado por vírus. O Microsoft Defender
+  bloqueia esse comando. Baixar o kit e rodar o INSTALAR.bat funciona
+  sem conflito com o antivírus.
+
+ATUALIZAR O MECDAISY
+  No GitHub: Releases > "Draft a new release" > tag v2 > anexe o
+  arquivo com o nome MecDaisy.exe > Publish. O kit pega sempre o mais
+  recente.
+
+ATENÇÃO
+  O repositório é público. Só coloque programas gratuitos nos Releases.
+  Mantenha sua conta do GitHub com senha forte e verificação em duas
+  etapas: quem controla o repositório controla o que é instalado.
