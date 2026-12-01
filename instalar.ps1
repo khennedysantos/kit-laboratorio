@@ -85,21 +85,31 @@ $Pacotes = [ordered]@{
         @{ Nome='Oracle VirtualBox';                       Id='Oracle.VirtualBox' }
     )
     'ENGENHARIA_DESIGN' = @(
-        @{ Nome='Autodesk Access (AutoCAD/Revit)';         Id='Autodesk.AutodeskAccess' }
-        @{ Nome='Adobe Creative Cloud';                    Id='Adobe.CreativeCloud' }
+        @{ Nome='Autodesk Access (AutoCAD/Revit)';         Id='Autodesk.AutodeskAccess'; Minutos=10 }
+        @{ Nome='Adobe Creative Cloud';                    Id='Adobe.CreativeCloud';     Minutos=10 }
     )
 }
 
 # ------------------------------------------------------------------
 function Status-DoCodigo($code) {
+    if ("$code" -eq 'TIMEOUT')   { return 'TEMPO ESGOTADO' }
     if ($code -in 0, 3010, 1641) { return 'OK' }
     if ($code -in 1638, -1978335189, -1978335135) { return 'JA' }
     return "ERRO ($code)"
 }
 
-function Rodar($arquivo, $argumentos) {
-    if ($argumentos) { $r = Start-Process -FilePath $arquivo -ArgumentList $argumentos -Wait -PassThru }
-    else             { $r = Start-Process -FilePath $arquivo -Wait -PassThru }
+# Roda um programa com tempo limite. Se travar, encerra ele (e os
+# processos filhos) e devolve 'TIMEOUT' para o script seguir em frente.
+function Rodar($arquivo, $argumentos, $minutos = 30, $saida = $null) {
+    $sp = @{ FilePath = $arquivo; PassThru = $true }
+    if ($argumentos) { $sp.ArgumentList = $argumentos }
+    if ($saida)      { $sp.RedirectStandardOutput = $saida; $sp.NoNewWindow = $true }
+    $r = Start-Process @sp
+    $null = $r.Handle                       # garante que o código de saída fique disponível
+    if (-not $r.WaitForExit($minutos * 60 * 1000)) {
+        taskkill /T /F /PID $r.Id 2>&1 | Out-Null
+        return 'TIMEOUT'
+    }
     return $r.ExitCode
 }
 
@@ -116,15 +126,27 @@ function Garantir-Winget {
     return $false
 }
 
-function Winget-Install($id, $override) {
+function Winget-Rodar($lista, $minutos) {
+    $wg  = (Get-Command winget).Source
+    $arg = ($lista | ForEach-Object { if ("$_" -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
+    $out = Join-Path $Tmp 'winget_saida.txt'
+    $code = Rodar $wg $arg $minutos $out
+    if (Test-Path $out) { Get-Content $out | Add-Content $LogFile -Encoding UTF8 }
+    return $code
+}
+
+function Winget-Install($id, $override, $minutos = 30) {
     $base = @('install', '--id', $id, '-e', '--silent', '--disable-interactivity',
               '--accept-package-agreements', '--accept-source-agreements')
     if ($override) { $base += @('--override', $override) }
-    & winget @($base + @('--scope', 'machine')) 2>&1 | Out-File -Append $LogFile -Encoding UTF8
-    $code = $LASTEXITCODE
-    if ($code -eq -1978335216) {   # não há instalador "machine": tenta sem o scope
-        & winget @base 2>&1 | Out-File -Append $LogFile -Encoding UTF8
-        $code = $LASTEXITCODE
+    $code = Winget-Rodar ($base + @('--scope', 'machine')) $minutos
+    if ("$code" -eq '-1978335216') {   # não há instalador "machine": tenta sem o scope
+        $code = Winget-Rodar $base $minutos
+    }
+    if ("$code" -eq 'TIMEOUT') {
+        # O instalador travou: confere se o programa ficou instalado mesmo assim
+        & winget list --id $id -e --accept-source-agreements 2>&1 | Out-Null
+        if ($LASTEXITCODE -eq 0) { Log '   (instalador travou no final, mas o programa foi instalado)' DarkYellow; return 0 }
     }
     return $code
 }
@@ -154,7 +176,7 @@ function Instalar-Office {
 </Configuration>
 "@ | Set-Content -Path $cfg -Encoding UTF8
     Log '   Baixando e instalando o Office (10-30 min)...' White
-    return (Status-DoCodigo (Rodar $setup "/configure `"$cfg`""))
+    return (Status-DoCodigo (Rodar $setup "/configure `"$cfg`"" 90))
 }
 
 function Detectar-Tipo($f) {
@@ -271,7 +293,10 @@ if ($grupos.Count -gt 0) {
         foreach ($p in $Pacotes[$g]) {
             Log ">> $($p.Nome)" Cyan
             if ($p.Esp -eq 'office') { $st = Instalar-Office }
-            else                     { $st = Status-DoCodigo (Winget-Install $p.Id $p.Override) }
+            else {
+                $min = if ($p.Minutos) { $p.Minutos } else { 30 }
+                $st  = Status-DoCodigo (Winget-Install $p.Id $p.Override $min)
+            }
             $cor = if ($st -in 'OK','JA') { 'Green' } else { 'Red' }
             Log "   -> $st" $cor
             $resumo += [pscustomobject]@{ Grupo = $g; Programa = $p.Nome; Status = $st }
